@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Yangi Yil — Qor va Countdown + Musiqa</title>
+<style>
+:root{
+  --bg1:#041022;
+  --bg2:#0b1a2b;
+  --accent:#e6f7ff;
+  --glass: rgba(255,255,255,0.06);
+}
+html,body{height:100%;margin:0;font-family: Inter, system-ui, sans-serif;background: linear-gradient(180deg,var(--bg1),var(--bg2));color:var(--accent);overflow:hidden}
+.scene{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:30px;box-sizing:border-box}
+h1{font-size:clamp(20px,4vw,48px);margin:0 0 12px;font-weight:700;letter-spacing:0.6px}
+.subtitle{opacity:0.9;margin-bottom:18px}
+.countdown{display:flex;gap:12px;align-items:center;justify-content:center;margin-bottom:18px}
+.unit{background:linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02));backdrop-filter: blur(6px);padding:12px 14px;border-radius:10px;min-width:84px}
+.value{font-size:clamp(18px,3.5vw,34px);font-weight:700}
+.label{font-size:12px;opacity:0.8}
+.credit{position:absolute;left:12px;bottom:10px;font-size:12px;opacity:0.6}
+canvas{position:fixed;left:0;top:0;z-index:2;pointer-events:none}
+.ui{position:relative;z-index:3}
+.stars{position:fixed;inset:0;z-index:1;pointer-events:none}
+@media (max-width:520px){.unit{min-width:60px;padding:8px 10px}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="ui">
+    <h1>Yangi Yilgacha</h1>
+    <div class="subtitle">Yangi Yil Baxt va Omad olib kelsin⛄</div>
+    <div class="countdown" id="countdown">
+      <div class="unit"><div class="value" id="days">0</div><div class="label">kun</div></div>
+      <div class="unit"><div class="value" id="hours">00</div><div class="label">soat</div></div>
+      <div class="unit"><div class="value" id="minutes">00</div><div class="label">minut</div></div>
+      <div class="unit"><div class="value" id="seconds">00</div><div class="label">sekund</div></div>
+    </div>
+  </div>
+  <div class="credit">Made with 💙</div>
+</div>
+
+<!-- Audio fayl -->
+<audio id="bg-music" loop>
+  <source src="music.mp3" type="audio/mp3">
+  Sizning brauzeringiz audio elementni qo‘llab-quvvatlamaydi.
+</audio>
+
+<canvas id="snow"></canvas>
+<canvas id="stars" class="stars"></canvas>
+
+<script>
+const music = document.getElementById('bg-music');
+music.volume = 0.5; 
+
+// Minimal interaktivlik bilan avtomatik start
+function tryPlayAudio(){
+  music.play().catch(()=>{ 
+    // agar brauzer bloklasa, foydalanuvchi biror joyga bosganda boshlaymiz
+    window.addEventListener('click',()=>music.play(),{once:true});
+  });
+}
+document.addEventListener('DOMContentLoaded', tryPlayAudio);
+
+// --- Countdown ---
+const $ = id=>document.getElementById(id);
+function getNextNewYear(){ const now=new Date(); const year=now.getFullYear(); return new Date(year+1,0,1,0,0,0);}
+function pad(n){return String(n).padStart(2,'0')}
+function updateCountdown(){
+  const now = new Date();
+  const target = getNextNewYear();
+  let diff = Math.max(0,target-now);
+  const days = Math.floor(diff/(1000*60*60*24));
+  diff -= days*1000*60*60*24;
+  const hours = Math.floor(diff/(1000*60*60));
+  diff -= hours*1000*60*60;
+  const minutes = Math.floor(diff/(1000*60));
+  diff -= minutes*1000*60;
+  const seconds = Math.floor(diff/1000);
+  $('days').textContent = days;
+  $('hours').textContent = pad(hours);
+  $('minutes').textContent = pad(minutes);
+  $('seconds').textContent = pad(seconds);
+}
+updateCountdown();
+setInterval(updateCountdown,250);
+
+// --- Canvas & Snow (silliq snowflake) ---
+const canvas = document.getElementById('snow');
+const ctx = canvas.getContext('2d');
+const starsCanvas = document.getElementById('stars');
+const sctx = starsCanvas.getContext('2d');
+
+let W = window.innerWidth,H=window.innerHeight;
+const colWidth = 6; let cols = Math.ceil(W/colWidth), pile = new Float32Array(cols);
+let flakes = [], maxFlakes=220, spawnRate=3, wind={x:0}, melting=false;
+
+function resize(){
+  W=canvas.width=starsCanvas.width=window.innerWidth;
+  H=canvas.height=starsCanvas.height=window.innerHeight;
+  cols=Math.ceil(W/colWidth);
+  pile=new Float32Array(cols);
+  drawStars();
+}
+window.addEventListener('resize',resize);
+
+function drawStars(){
+  sctx.clearRect(0,0,W,H);
+  const count = Math.floor(W*H/25000);
+  for(let i=0;i<count;i++){
+    const x=Math.random()*W, y=Math.random()*H*0.6, r=Math.random()*1.4+0.2;
+    sctx.beginPath(); sctx.globalAlpha=Math.random()*0.9; sctx.fillStyle='#fff'; sctx.arc(x,y,r,0,Math.PI*2); sctx.fill();
+  }
+  sctx.globalAlpha=1;
+}
+
+function spawnFlake(){
+  const radius = Math.random()*3+1.2;
+  flakes.push({x:Math.random()*W,y:-10-Math.random()*50,vy:0.3+Math.random(),vx:(Math.random()-0.5)*0.4,r:radius,sway:Math.random()*0.02+0.005,life:0});
+}
+for(let i=0;i<150;i++) spawnFlake();
+
+function drawSnowflake(ctx,x,y,r){
+  const arms=6, spikes=3+Math.floor(Math.random()*3);
+  ctx.save(); ctx.translate(x,y); ctx.rotate(Math.random()); ctx.beginPath();
+  for(let i=0;i<arms;i++){ ctx.rotate(Math.PI*2/arms); ctx.moveTo(0,0); ctx.lineTo(0,r);
+    for(let j=1;j<=spikes;j++){ const pos=(r/(spikes+1))*j; ctx.moveTo(0,pos); ctx.lineTo(pos*0.3,pos+r*0.2); ctx.moveTo(0,pos); ctx.lineTo(-pos*0.3,pos+r*0.2);}
+  }
+  ctx.strokeStyle="rgba(255,255,255,0.95)"; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
+}
+
+function update(){
+  ctx.clearRect(0,0,W,H);
+  if(!melting) for(let i=0;i<spawnRate;i++) if(flakes.length<maxFlakes) spawnFlake();
+  for(let i=flakes.length-1;i>=0;i--){
+    const f=flakes[i]; f.vy+=0.001*f.r; f.x+=f.vx+wind.x*(f.r/4); f.y+=f.vy; f.life+=1;
+    f.x+=Math.sin(f.life*f.sway+f.r)*0.3; drawSnowflake(ctx,f.x,f.y,f.r);
+    if(f.y>=H-getPileAtX(f.x)-f.r){ const idx=Math.floor(f.x/colWidth); if(idx>=0&&idx<pile.length) pile[idx]+=Math.max(0.8,f.r*0.7); flakes.splice(i,1); continue;}
+    if(f.x<-50||f.x>W+50||f.y>H+100) flakes.splice(i,1);
+  }
+  drawPile();
+  requestAnimationFrame(update);
+  const avg=pile.reduce((a,b)=>a+b,0)/pile.length;
+  if(!melting&&avg>=H/2) melting=true;
+  if(melting){for(let i=0;i<pile.length;i++){pile[i]=Math.max(0,pile[i]-(0.08+Math.random()*0.06));} for(let i=0;i<flakes.length;i++){flakes[i].vy+=0.01; flakes[i].y+=flakes[i].vy*0.2; flakes[i].r*=0.995;if(flakes[i].r<0.2) flakes.splice(i,1),i--;}}
+}
+
+function getPileAtX(x){ const idx=Math.floor(x/colWidth); return (idx<0||idx>=pile.length)?0:pile[idx];}
+
+function drawPile(){
+  const display=new Float32Array(pile.length);
+  for(let i=0;i<pile.length;i++){ display[i]=(pile[Math.max(0,i-1)] + pile[i] + pile[Math.min(pile.length-1,i+1)])/3;}
+  ctx.save(); ctx.beginPath(); ctx.moveTo(0,H);
+  for(let i=0;i<display.length;i++){ ctx.lineTo(i*colWidth,H-display[i]);}
+  ctx.lineTo(W,H); ctx.closePath();
+  const g=ctx.createLinearGradient(0,H,0,H-200);
+  g.addColorStop(0,'rgba(255,255,255,0.98)');
+  g.addColorStop(0.6,'rgba(245,248,255,0.95)');
+  g.addColorStop(1,'rgba(230,240,255,0.9)');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.fill(); ctx.globalCompositeOperation='source-over'; ctx.restore();
+}
+
+resize(); update(); 
+setInterval(()=>{wind.x=(Math.random()-0.5)*0.6;},3000);
+window.addEventListener('click',()=>{pile.fill(0);melting=false;});
+</script>
+</body>
+</html>
